@@ -1,5 +1,5 @@
 use crate::routes::Route;
-use crate::types::{AppContext, Config, ParkingSession, RenewSession};
+use crate::types::{renewal_warning, AppContext, Config, ParkingSession, RenewSession};
 use chrono::{DateTime, Datelike};
 use chrono_tz::Europe::Paris;
 use dioxus::prelude::*;
@@ -14,6 +14,8 @@ pub(crate) fn AccountCard_comp(account: Config) -> Element {
     let mut loading_session = use_signal(|| true);
     let mut renew_time = use_signal(|| "".to_string());
     let mut renew_duration = use_signal(|| "".to_string());
+    let mut renew_paused = use_signal(|| false);
+    let mut renew_in_flight = use_signal(|| false);
     let mut start_time = use_signal(|| "".to_string());
     let mut expiry_time = use_signal(|| "".to_string());
     let context = use_context::<Signal<AppContext>>();
@@ -93,6 +95,8 @@ pub(crate) fn AccountCard_comp(account: Config) -> Element {
                     Ok(res) => match res.text().await {
                         Ok(json) => match serde_json::from_str::<RenewSession>(&json) {
                             Ok(sess) => {
+                                renew_paused.set(sess.paused);
+                                renew_in_flight.set(sess.in_flight);
                                 match DateTime::parse_from_rfc3339(sess.next_check.as_str()) {
                                     Ok(time) => {
                                         let local_time = time.with_timezone(&Paris);
@@ -153,6 +157,9 @@ pub(crate) fn AccountCard_comp(account: Config) -> Element {
                         } else {
                             if session().expire_time.is_empty() {
                                 p { class: "title is-4", "Not parked" }
+                                if let Some(message) = renewal_warning(renew_in_flight(), renew_paused()) {
+                                    p { class: "has-text-danger", "{message}" }
+                                }
                             } else {
                                 p { class: "title is-4 is-spaced", "Session" }
                                 div { class: "subtitle is-flex",
@@ -161,8 +168,12 @@ pub(crate) fn AccountCard_comp(account: Config) -> Element {
                                         p { class: "has-text-danger", "End: {expiry_time}" }
                                     }
                                     div { class: "mx-2",
-                                        p { "Next renew: {renew_time}" }
-                                        p { "For at least: {renew_duration}" }
+                                        if let Some(message) = renewal_warning(renew_in_flight(), renew_paused()) {
+                                            p { class: "has-text-danger", "{message}" }
+                                        } else {
+                                            p { "Next renew: {renew_time}" }
+                                            p { "For at least: {renew_duration}" }
+                                        }
                                     }
                                 }
                             }

@@ -1,3 +1,6 @@
+// Dioxus's generated route dispatcher contains branches that newer Rust lints as unreachable.
+#![allow(unreachable_code)]
+
 use crate::components::home::Home;
 use crate::components::login::Login;
 use crate::components::park::Park;

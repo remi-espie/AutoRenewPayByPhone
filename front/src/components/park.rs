@@ -23,6 +23,7 @@ pub(crate) fn Park(name: String) -> Element {
     let mut loading_button = use_signal(|| "".to_string());
     let mut disabled_button = use_signal(|| true);
     let mut park_code = use_signal(|| 0);
+    let mut renewal_scheduled = use_signal(|| true);
 
     let check_time = move |e: Event<FormData>| {
         duration.set(e.value());
@@ -79,17 +80,27 @@ pub(crate) fn Park(name: String) -> Element {
         {
             Ok(res) => {
                 if !res.status().is_success() {
-                    error!("Park failed: {}", res.text().await.unwrap());
+                    error!("Park failed: {}", res.text().await.unwrap_or_default());
+                    renewal_scheduled.set(false);
                     park_code.set(500);
                     loading_button.set("".to_string());
                     return;
                 }
-                info!("Park successful");
+                let status = res.status();
+                match res.json::<types::ParkResult>().await {
+                    Ok(result) => renewal_scheduled.set(result.renewal_scheduled),
+                    Err(error) => {
+                        error!("Could not read parking result: {}", error);
+                        renewal_scheduled.set(false);
+                    }
+                }
+                info!("Parking request accepted");
                 loading_button.set("".to_string());
-                park_code.set(res.status().into());
+                park_code.set(status.into());
             }
             Err(e) => {
                 error!("Park failed: {}", e);
+                renewal_scheduled.set(false);
                 park_code.set(500);
                 loading_button.set("".to_string());
             }
@@ -115,15 +126,20 @@ pub(crate) fn Park(name: String) -> Element {
             if park_code() == 202 {
                 div { class: "notification is-success mt-3",
                     button { class: "delete", onclick: move |_| park_code.set(0)}
-                    p { class:"is-flex is-align-items-center", "Parking successful! {end_text}! You can now" }
-                        Link {
-                    class: "button is-primary is-fullwidth", to: Route::Home {}, "Go back"}
+                    if renewal_scheduled() {
+                        p { class:"is-flex is-align-items-center", "Parking successful! {end_text}! You can now" }
+                    } else {
+                        p { class: "has-text-warning-dark", "Parking succeeded, but automatic renewal was not saved. Check your PayByPhone session before restarting." }
+                    }
+                    Link {
+                        class: "button is-primary is-fullwidth", to: Route::Home {}, "Go back"
+                    }
                 }
             }
             else {
                  div { class: "notification is-danger mt-3",
                     button { class: "delete", onclick: move |_| park_code.set(0)}
-                    p { class: "is-flex is-align-items-center", "Parking Failed! Please retry later"}
+                    p { class: "is-flex is-align-items-center", "Parking outcome may be uncertain. Check PayByPhone before retrying."}
                     }
             }
         }

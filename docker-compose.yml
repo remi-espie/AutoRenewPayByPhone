@@ -5,8 +5,11 @@ services:
       - "3000:3000"
     env_file:
       - .env
+    environment:
+      STATE_FILE: /data/state.json
     volumes:
       - ./config.yaml:/config.yaml:ro
+      - renewal-state:/data
 
   frontend:
     image: ghcr.io/remi-espie/autorenewpaybyphone/front:latest
@@ -16,3 +19,6 @@ services:
       - .env
     depends_on:
       - backend
+
+volumes:
+  renewal-state:

@@ -3,7 +3,6 @@ use dioxus::prelude::navigator;
 use dioxus_logger::tracing::{error, info};
 
 pub(crate) async fn check_login(bearer: String, api_url: String) {
-    info!("Bearer token: {}", bearer);
     let nav = navigator();
     let client = reqwest::Client::new();
 
