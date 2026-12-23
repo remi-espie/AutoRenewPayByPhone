@@ -158,4 +158,67 @@ pub(crate) struct RenewSession {
     #[serde(rename = "nextCheck")]
     pub(crate) next_check: String,
     pub(crate) duration: i16,
+    #[serde(default)]
+    pub(crate) paused: bool,
+    #[serde(default)]
+    pub(crate) in_flight: bool,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub(crate) struct ParkResult {
+    #[serde(rename = "renewalScheduled", default = "default_renewal_scheduled")]
+    pub(crate) renewal_scheduled: bool,
+}
+
+fn default_renewal_scheduled() -> bool {
+    true
+}
+
+pub(crate) fn renewal_warning(in_flight: bool, paused: bool) -> Option<&'static str> {
+    if in_flight {
+        Some("A parking request is being confirmed. Do not retry until it finishes.")
+    } else if paused {
+        Some("Auto-renewal paused. Verify your PayByPhone session before restarting.")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{renewal_warning, ParkResult, RenewSession};
+
+    #[test]
+    fn old_renewal_response_defaults_to_not_paused() {
+        let session: RenewSession =
+            serde_json::from_str(r#"{"nextCheck":"2026-01-01T12:00:00Z","duration":30}"#).unwrap();
+        assert!(!session.paused);
+        assert!(!session.in_flight);
+    }
+
+    #[test]
+    fn paused_state_is_deserialized_for_the_ui() {
+        let session: RenewSession = serde_json::from_str(
+            r#"{"nextCheck":"2026-01-01T12:00:00Z","duration":30,"paused":true}"#,
+        )
+        .unwrap();
+        assert!(session.paused);
+    }
+
+    #[test]
+    fn paused_warning_is_available_even_without_an_active_session() {
+        assert!(renewal_warning(false, true).is_some());
+    }
+
+    #[test]
+    fn in_flight_warning_is_distinct_from_a_terminal_pause() {
+        assert_ne!(renewal_warning(true, false), renewal_warning(false, true));
+    }
+
+    #[test]
+    fn unsaved_renewal_schedule_is_distinguished_from_a_saved_one() {
+        let result: ParkResult =
+            serde_json::from_str(r#"{"quote":{},"renewalScheduled":false}"#).unwrap();
+        assert!(!result.renewal_scheduled);
+    }
 }

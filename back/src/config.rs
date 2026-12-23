@@ -18,11 +18,15 @@ pub(crate) struct Config {
     pub(crate) session: Option<Session>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Session {
     #[serde(rename = "nextCheck")]
     pub(crate) next_check: DateTime<Utc>,
     pub(crate) duration: i16,
+    #[serde(default)]
+    pub(crate) paused: bool,
+    #[serde(default)]
+    pub(crate) in_flight: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

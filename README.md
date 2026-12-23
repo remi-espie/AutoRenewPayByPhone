@@ -101,6 +101,7 @@ The project uses environment variables for configuration. You can set the follow
 - `BEARER`: Bearer token used to authenticate to the backend.
 - `API_URL`: The URL of the backend API.
 - `PORT`: The port on which the backend will listen.
+- `STATE_FILE`: Backend path for persisted renewal state (defaults to `state.json`). Docker Compose stores it on the `renewal-state` volume.
 
 > [!NOTE]
 > Because the frontend is a WASM app, environment variable are not available.
@@ -120,6 +121,21 @@ accounts: # A list of car "accounts", each account represents a car
       password: # PayByPhone password
       payment_account_id:  # PayByPhone payment card ID, can be empty if you park on a free lot
 ```
+
+### Renewal state and failed renewals
+
+Renewal schedules are stored separately from `config.yaml` so the read-only config mount can remain unchanged. Back up the `renewal-state` Docker volume along with your configuration. For example, stop the backend and archive the volume with:
+
+```sh
+docker compose stop backend
+docker run --rm \
+  -v <compose-project>_renewal-state:/data \
+  -v "$PWD":/backup alpine \
+  tar -czf /backup/renewal-state.tar.gz -C /data .
+docker compose start backend
+```
+
+Replace `<compose-project>` with the Compose project name shown by `docker volume ls`. Removing that volume resets renewal schedules; do not do this while relying on automatic renewal. If a renewal fails, automation is paused to avoid repeating a payment whose outcome may be uncertain. Check the active session in PayByPhone before starting parking again.
 
 ## 🤝 Contributing
 Contributions are welcome! Please open an issue or submit a pull request.

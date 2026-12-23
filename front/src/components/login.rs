@@ -12,7 +12,6 @@ pub(crate) fn Login() -> Element {
     let mut loading = use_signal(|| false);
     let login = move || {
         spawn(async move {
-            info!("Bearer token: {}", bearer());
             loading.set(true);
             let client = reqwest::Client::new();
 
